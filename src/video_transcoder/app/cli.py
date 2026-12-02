@@ -19,7 +19,7 @@ RESOLUTIONS = ["default", "auto", "480p", "576p", "720p", "1080p", "1440p", "4k"
 
 def build_parser():
     parser = argparse.ArgumentParser(
-        prog="video-transcoder",
+        prog="video-transcoder-test",
         description="Batch video transcoder. Run without arguments to open the GUI.",
         add_help=False,
         formatter_class=argparse.RawDescriptionHelpFormatter,

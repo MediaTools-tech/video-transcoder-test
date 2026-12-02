@@ -64,7 +64,7 @@ class ShortcutCreator:
                     return Path(configured)
             except Exception as e:
                 self.logger.warning(f"Could not read data_dir from settings: {e}")
-        return Path.home() / ".video-transcoder"
+        return Path.home() / ".video-transcoder-test"
 
     def _create_dev_wrapper(self):
         """Create (or reuse) a launcher script that runs the app via `python -m video_transcoder`.
@@ -79,7 +79,7 @@ class ShortcutCreator:
         wrapper_dir.mkdir(parents=True, exist_ok=True)
 
         if platform.system() == "Windows":
-            wrapper = wrapper_dir / "run-video-transcoder.bat"
+            wrapper = wrapper_dir / "run-video-transcoder-test.bat"
             python_exe = Path(sys.executable)
             pythonw = python_exe.with_name("pythonw.exe")
             interpreter = str(pythonw if pythonw.exists() else python_exe)
@@ -91,7 +91,7 @@ class ShortcutCreator:
                 encoding="utf-8",
             )
         else:
-            wrapper = wrapper_dir / "run-video-transcoder.sh"
+            wrapper = wrapper_dir / "run-video-transcoder-test.sh"
             wrapper.write_text(
                 "#!/bin/bash\n"
                 f'export PYTHONPATH="{source_root}"\n'

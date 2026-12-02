@@ -3,7 +3,7 @@ requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "video-transcoder"
+name = "video-transcoder-test"
 version = "1.0.0"
 description = "Cross-platform desktop application for batch video transcoding with FFmpeg"
 readme = "README.md"
@@ -33,7 +33,7 @@ dev = [
 ]
 
 [project.scripts]
-video-transcoder = "video_transcoder.app.launch:main"
+video-transcoder-test = "video_transcoder.app.launch:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
@@ -46,4 +46,4 @@ where = ["src"]
 ]
 
 [tool.setuptools.data-files]
-"share/video-transcoder/assets" = ["assets/*"]
+"share/video-transcoder-test/assets" = ["assets/*"]

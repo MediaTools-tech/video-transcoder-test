@@ -41,7 +41,7 @@ jobs:
           python -m pip install -e ".[api]" httpx
 
       - name: Validate container entrypoint
-        run: sh -n docker/video-transcoder/entrypoint.sh
+        run: sh -n docker/video-transcoder-test/entrypoint.sh
 
       - name: Run tests
         env:
@@ -153,7 +153,7 @@ jobs:
         uses: docker/build-push-action@v6
         with:
           context: .
-          file: ./docker/video-transcoder/Dockerfile
+          file: ./docker/video-transcoder-test/Dockerfile
           platforms: ${{ github.event_name == 'pull_request' && 'linux/amd64' || 'linux/amd64,linux/arm64' }}
           push: ${{ github.event_name != 'pull_request' }}
           tags: ${{ steps.meta.outputs.tags }}
@@ -172,6 +172,6 @@ jobs:
           username: ${{ env.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
           repository: ${{ env.DOCKERHUB_USERNAME }}/${{ env.DOCKER_IMAGE_NAME }}
-          readme-filepath: ./docker/video-transcoder/README.md
+          readme-filepath: ./docker/video-transcoder-test/README.md
           short-description: "FFmpeg video transcoding API and web UI"
         continue-on-error: true

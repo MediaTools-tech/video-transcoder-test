@@ -103,7 +103,7 @@ class SettingsManager:
             return package_candidate
 
         # Non-editable install data-files (see pyproject.toml).
-        installed_candidate = Path(sys.prefix) / "share" / "video-transcoder" / relative_path
+        installed_candidate = Path(sys.prefix) / "share" / "video-transcoder-test" / relative_path
         if installed_candidate.exists():
             return installed_candidate
 

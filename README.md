@@ -94,9 +94,9 @@ PYTHONPATH=src python3 -m video_transcoder -help
 PYTHONPATH=src python3 -m video_transcoder -i input.mp4
 ```
 
-After `pip install -e .`, the `video-transcoder` console command is also
+After `pip install -e .`, the `video-transcoder-test` console command is also
 available. The project uses the usual Python naming convention: the
-distribution/console command is `video-transcoder`, while the import package is
+distribution/console command is `video-transcoder-test`, while the import package is
 `video_transcoder` because Python module names cannot contain hyphens.
 
 CLI mode never opens Tk windows. FFmpeg update checks and queue prompts are
@@ -144,7 +144,6 @@ This project is licensed under the MIT License - see the [LICENSE](LICENSE) file
 This software is a GUI tool for FFmpeg. Users are solely responsible for ensuring they have the legal right to transcode and distribute the media files processed by this application.
 
 ## Credits
-
 
 ---
 

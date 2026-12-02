@@ -5,7 +5,7 @@
 **Version:** 1.0.0  
 **Developer:** Bala  
 **Organization:** MediaTools  
-**GitHub:** <https://github.com/MediaTools-tech/video-transcoder.git>  
+**GitHub:** <https://github.com/MediaTools-tech/video-transcoder-test.git>  
 
 ---
 
@@ -24,7 +24,7 @@
 
 ## 1. Introduction
 
-video-transcoder is a streamlined, desktop application designed for high-quality video conversion. Built as a native GUI for FFmpeg, it combines ease of use with powerful batch-processing capabilities.
+video-transcoder-test is a streamlined, desktop application designed for high-quality video conversion. Built as a native GUI for FFmpeg, it combines ease of use with powerful batch-processing capabilities.
 
 ### Key Features
 
@@ -182,7 +182,7 @@ prompts are GUI-only. If FFmpeg is missing, the CLI prints an error; pass
 unique names instead of asking for confirmation.
 
 The same commands work from a source checkout with
-`python -m video_transcoder`, and through the installed `video-transcoder`
+`python -m video_transcoder`, and through the installed `video-transcoder-test`
 console command. CLI output goes to the terminal. The default output folder is
 the same `transcoded` folder used by the GUI.
 
@@ -198,12 +198,12 @@ engine as the desktop application:
 ```bash
 docker run --rm -p 8000:8000 \
   -v "$(pwd)/storage:/storage" \
-  ghcr.io/OWNER/video-transcoder:latest
+  ghcr.io/OWNER/video-transcoder-test:latest
 ```
 
 Then open `http://localhost:8000`. Upload a file, choose settings, and monitor
 progress in the browser. Outputs are written to the mounted `/storage/outputs`
-directory. See `docker/video-transcoder/README.md` for Compose usage,
+directory. See `docker/video-transcoder-test/README.md` for Compose usage,
 environment variables, and Linux storage permissions.
 
 ---

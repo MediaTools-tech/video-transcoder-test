@@ -15,8 +15,8 @@ transcoded/
 .DS_Store
 .venv-win
 temp_local
-docker/video-transcoder/.env
-docker/video-transcoder/storage/
+docker/video-transcoder-test/.env
+docker/video-transcoder-test/storage/
 code-review*
 PRD.md
 AGENTS.md

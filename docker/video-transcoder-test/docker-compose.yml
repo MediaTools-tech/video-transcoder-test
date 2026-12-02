@@ -1,11 +1,11 @@
 services:
-  video-transcoder:
+  video-transcoder-test:
     build:
       context: ../..
-      dockerfile: docker/video-transcoder/Dockerfile
+      dockerfile: docker/video-transcoder-test/Dockerfile
       args:
         APP_VERSION: ${APP_VERSION:-dev}
-    image: ${DOCKER_IMAGE:-video-transcoder:local}
+    image: ${DOCKER_IMAGE:-video-transcoder-test:local}
     init: true
     restart: unless-stopped
     stop_grace_period: 30s

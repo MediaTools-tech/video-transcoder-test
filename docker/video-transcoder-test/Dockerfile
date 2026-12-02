@@ -51,10 +51,10 @@ ARG VCS_REF=unknown
 ARG BUILD_DATE=unknown
 
 LABEL org.opencontainers.image.title="Video Transcoder" \
-      org.opencontainers.image.description="FFmpeg video transcoding API and web UI" \
-      org.opencontainers.image.version="${APP_VERSION}" \
-      org.opencontainers.image.revision="${VCS_REF}" \
-      org.opencontainers.image.created="${BUILD_DATE}"
+    org.opencontainers.image.description="FFmpeg video transcoding API and web UI" \
+    org.opencontainers.image.version="${APP_VERSION}" \
+    org.opencontainers.image.revision="${VCS_REF}" \
+    org.opencontainers.image.created="${BUILD_DATE}"
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
@@ -76,7 +76,7 @@ RUN apk add --no-cache ffmpeg curl \
 COPY --from=builder /venv /venv
 
 WORKDIR /app
-COPY docker/video-transcoder/entrypoint.sh /app/entrypoint.sh
+COPY docker/video-transcoder-test/entrypoint.sh /app/entrypoint.sh
 
 RUN chmod 755 /app/entrypoint.sh \
     && mkdir -p /storage/uploads /storage/outputs /storage/temp \
