@@ -12,7 +12,7 @@ permissions:
 
 env:
   APP_NAME: mt-vtr
-  DOCKER_IMAGE_NAME: video-transcoder
+  DOCKER_IMAGE_NAME: video-transcoder-test
 
 concurrency:
   group: docker-${{ github.workflow }}-${{ github.ref }}
