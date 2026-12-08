@@ -20,7 +20,7 @@ class Settings(BaseSettings):
     upload_dir: Path = Path("storage/uploads")
     temp_dir: Path = Path("storage/temp")
     output_dir: Path = Path("storage/outputs")
-    max_concurrent_jobs: int = Field(default=2, ge=1)
+    max_concurrent_jobs: int = Field(default=1, ge=1)
 
     ffmpeg_path: str = "ffmpeg"
     ffprobe_path: str = "ffprobe"

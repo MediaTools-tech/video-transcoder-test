@@ -60,7 +60,7 @@ substitution if present).
 | `PORT` | `8000` | Container HTTP port |
 | `HOST_PORT` | `8000` | Host port used by Compose |
 | `DEBUG` | `false` | Enable debug mode |
-| `MAX_CONCURRENT_JOBS` | `2` | Number of simultaneous FFmpeg jobs |
+| `MAX_CONCURRENT_JOBS` | `1` | Number of simultaneous FFmpeg jobs (keep at `1` for pause/resume support) |
 | `UPLOAD_DIR` | `/storage/uploads` | Uploaded source files |
 | `TEMP_DIR` | `/storage/temp` | In-progress transcode files |
 | `OUTPUT_DIR` | `/storage/outputs` | Finished outputs |
