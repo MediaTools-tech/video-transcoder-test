@@ -83,6 +83,7 @@ class VideoTranscoderApp:
         )
         self.service = TranscoderService(self.engine, self.settings)
         self._ui_queue = queue.Queue()
+        self._active_tree_item = None
         self._closing = False
 
         self._setup_icon()
@@ -813,6 +814,11 @@ class VideoTranscoderApp:
                         # Only reload Pending, Paused, or Error files
                         if status.lower() in ["done", "cancelled"]:
                             continue
+
+                        # A restart cannot resume a paused/active FFmpeg process,
+                        # so requeue those items as fresh pending work.
+                        if status.lower() in ["processing", "paused"]:
+                            status = "Pending"
                             
                         if not os.path.exists(path):
                             continue
@@ -890,6 +896,7 @@ class VideoTranscoderApp:
         self.start_btn.config(state=tk.DISABLED)
         self.pause_btn.config(state=tk.NORMAL)
         self.cancel_btn.config(state=tk.NORMAL)
+        self._active_tree_item = None
         
         # Save settings
         self.settings.set("last_container", self.container_var.get())
@@ -942,7 +949,13 @@ class VideoTranscoderApp:
                 idx, status = data
 
                 def update_tree(item_index=idx, item_status=status):
-                    self.tree.set(process_items[item_index], "status", item_status)
+                    item_id = process_items[item_index]
+                    self.tree.set(item_id, "status", item_status)
+                    if item_status == "Processing":
+                        self._active_tree_item = item_id
+                    elif item_status in ("Done", "Error", "Cancelled"):
+                        if self._active_tree_item == item_id:
+                            self._active_tree_item = None
                     self._save_queue_to_file()
 
                 self._post_ui(update_tree)
@@ -961,15 +974,23 @@ class VideoTranscoderApp:
         if not self.service.is_active:
             return
         self.service.pause()
+        self._set_active_tree_status("Paused")
         self.status_var.set("Paused")
         self.start_btn.config(state=tk.NORMAL)
         self.pause_btn.config(state=tk.DISABLED)
 
     def resume_transcoding(self):
         self.service.resume()
+        self._set_active_tree_status("Processing")
         self.status_var.set("Resuming...")
         self.start_btn.config(state=tk.DISABLED)
         self.pause_btn.config(state=tk.NORMAL)
+
+    def _set_active_tree_status(self, status):
+        item_id = self._active_tree_item
+        if item_id and self.tree.exists(item_id):
+            self.tree.set(item_id, "status", status)
+            self._save_queue_to_file()
 
     def stop_transcoding(self):
         self.service.stop()
@@ -979,6 +1000,7 @@ class VideoTranscoderApp:
         self.cancel_btn.config(state=tk.DISABLED)
 
     def _finished(self, reason="Done"):
+        self._active_tree_item = None
         self.start_btn.config(state=tk.NORMAL, text="START/RESUME CONVERSION")
         self.pause_btn.config(state=tk.DISABLED, text="PAUSE")
         self.cancel_btn.config(state=tk.DISABLED)
