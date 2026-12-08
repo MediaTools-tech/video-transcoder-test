@@ -1,6 +1,6 @@
 # MediaTools Video Transcoder
 
-A powerful, cross-platform desktop application for batch video transcoding, powered by FFmpeg.
+A powerful desktop application for batch video transcoding on Windows and Linux, powered by FFmpeg.
 
 ## Table of Contents
 
@@ -11,7 +11,7 @@ A powerful, cross-platform desktop application for batch video transcoding, powe
 - [Installation](#installation)
 - [Quick Start](#quick-start)
 - [Command-Line Usage](#command-line-usage)
-- [Dependencies](#dependencies)
+- [Dependencies and Third-Party Licensing](#dependencies-and-third-party-licensing)
 - [Support](#support)
 - [License](#license)
 - [Legal Disclaimer](#️-legal-disclaimer)
@@ -50,8 +50,8 @@ MediaTools Video Transcoder is a streamlined GUI for FFmpeg that simplifies comp
 
 ## System Requirements
 
-- **Operating System**: Windows 10/11, Ubuntu 20.04+
-- **macOS**: Supported
+- **Supported operating systems**: Windows 10/11 and Linux (Ubuntu 20.04+)
+- **macOS**: The macOS code path exists but is currently untested and not supported
 - **Dependencies**:
   - `FFmpeg` (automatically managed by the application)
 
@@ -78,7 +78,7 @@ headless transcoding:
 
 ```bash
 mt-vtr.exe                         # Windows: GUI
-./mt-vtr                           # Linux/macOS: GUI
+./mt-vtr                           # Linux: GUI
 
 mt-vtr.exe -help                   # show help
 mt-vtr.exe -i input.mp4            # transcode using factory defaults
@@ -121,13 +121,42 @@ bundle is temporary, so it keeps settings in the per-user data directory.
 
 <!-- TODO: document the Docker/API layer and the development workflow. -->
 
-## Dependencies
+## Dependencies and Third-Party Licensing
 
 This application uses:
 
 - **FFmpeg**: Media processing engine ([https://ffmpeg.org](https://ffmpeg.org))
+- **FFprobe**: Media inspection tool distributed with FFmpeg
 
-FFmpeg is automatically downloaded and managed by the application to ensure compatibility.
+The application source code is MIT-licensed. FFmpeg and FFprobe are separate
+third-party programs and are not covered by this project's MIT license.
+
+The application can download platform builds automatically:
+
+| Platform | Download source | License |
+| --- | --- | --- |
+| Windows | Gyan.dev `ffmpeg-8.0-full_build.zip` | GPLv3 |
+| Linux | johnvansickle.com `ffmpeg-7.0.2-amd64-static.tar.xz` | GPLv3 |
+| macOS | evermeet.cx `ffmpeg-8.0.zip` | GPLv3 |
+
+These builds are GPLv3 because they include GPL components such as x264 and
+x265. The download URLs are pinned to specific archives and the application
+verifies each archive's SHA-256 checksum before extraction. The macOS path is
+present in the code but is not currently tested or supported. Downloaded
+binaries are stored in the local `bin/` directory and are not part of this
+repository.
+
+The Docker/API image uses Alpine Linux's `ffmpeg` package. Its package metadata
+declares `GPL-2.0-or-later AND LGPL-2.1-or-later`; it does not use the static
+builds above.
+
+If you redistribute this application together with FFmpeg/FFprobe, or
+distribute a Docker image containing FFmpeg, you are responsible for complying
+with FFmpeg's license, including providing the applicable license text and
+source-code availability. If you only use the application locally, the MIT
+license still applies to this project's source code.
+
+FFmpeg licensing information: [https://ffmpeg.org/legal.html](https://ffmpeg.org/legal.html).
 
 ## Support
 
@@ -137,11 +166,11 @@ For issues, questions, or feature requests:
 
 ## License
 
-This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
+This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details. The MIT license applies only to this project's original source code. FFmpeg and FFprobe are separate third-party components under their own licenses; see [Dependencies and Third-Party Licensing](#dependencies-and-third-party-licensing).
 
 ## ⚠️ Legal Disclaimer
 
-This software is a GUI tool for FFmpeg. Users are solely responsible for ensuring they have the legal right to transcode and distribute the media files processed by this application.
+This software is a GUI tool for FFmpeg. Users are solely responsible for ensuring they have the legal right to transcode and distribute the media files processed by this application, and for complying with FFmpeg's license when redistributing FFmpeg, FFprobe, or images containing them.
 
 ## Credits
 

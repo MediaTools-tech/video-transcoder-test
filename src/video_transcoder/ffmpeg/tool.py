@@ -1,3 +1,5 @@
+import hashlib
+import hmac
 import os
 import platform
 import subprocess
@@ -25,8 +27,17 @@ class FFmpegTool:
 
     FFMPEG_DOWNLOAD_URLS = {
         "Windows": "https://github.com/GyanD/codexffmpeg/releases/download/8.0/ffmpeg-8.0-full_build.zip",
-        "Linux": "https://johnvansickle.com/ffmpeg/releases/ffmpeg-release-amd64-static.tar.xz",
+        "Linux": "https://johnvansickle.com/ffmpeg/releases/ffmpeg-7.0.2-amd64-static.tar.xz",
         "Darwin": "https://evermeet.cx/ffmpeg/ffmpeg-8.0.zip",
+    }
+
+    # SHA-256 of the exact archives above. Pinned downloads make the
+    # auto-install reproducible and prevent a tampered or changed archive from
+    # being extracted.
+    FFMPEG_DOWNLOAD_SHA256 = {
+        "Windows": "48ca5e824d2660a94f89fd55287b7c35129b55bbe680c4330efeed5269c4820f",
+        "Linux": "abda8d77ce8309141f83ab8edf0596834087c52467f6badf376a6a2a4c87cf67",
+        "Darwin": "3bd3f23f12bd84d21a5756efb8c5d841cb4c1d6aac42ea817bf39ec5c602a807",
     }
 
     def __init__(self, settings_manager):
@@ -82,6 +93,34 @@ class FFmpegTool:
         """Return the download URL for the current platform"""
         return self.FFMPEG_DOWNLOAD_URLS.get(self.current_platform)
 
+    def get_expected_sha256(self):
+        """Return the pinned SHA-256 for the current platform's archive."""
+        return self.FFMPEG_DOWNLOAD_SHA256.get(self.current_platform)
+
+    def _sha256_file(self, path):
+        """Compute a SHA-256 digest without loading the archive into memory."""
+        digest = hashlib.sha256()
+        with open(path, "rb") as archive:
+            for chunk in iter(lambda: archive.read(1024 * 1024), b""):
+                digest.update(chunk)
+        return digest.hexdigest()
+
+    def _verify_archive(self, archive_path):
+        """Verify the downloaded archive against the pinned platform digest."""
+        expected = self.get_expected_sha256()
+        if not expected:
+            raise RuntimeError(
+                f"No SHA-256 checksum is configured for {self.current_platform}"
+            )
+
+        actual = self._sha256_file(archive_path)
+        if not hmac.compare_digest(actual.lower(), expected.lower()):
+            raise RuntimeError(
+                "FFmpeg archive checksum mismatch for "
+                f"{self.current_platform}: expected {expected}, got {actual}"
+            )
+        return True
+
     def _version_tuple(self, ver_str):
         """Extract a comparable version tuple (e.g. (8, 0)) from various strings."""
         if not ver_str:
@@ -121,23 +160,23 @@ class FFmpegTool:
 
         # Example URLs:
         # .../releases/download/8.0/ffmpeg-8.0-full_build.zip
-        match = re.search(r'(\d+\.\d+)', url)
+        # .../releases/ffmpeg-7.0.2-amd64-static.tar.xz
+        match = re.search(r'(\d+\.\d+(?:\.\d+)?)', url)
         return match.group(1) if match else None
 
     def is_up_to_date(self, local_version=None, remote_version=None):
         """Check whether the local FFmpeg version matches the remote version.
 
-        When the remote version cannot be derived from the download URL (for
-        example the unversioned Linux release URL), skip the update prompt
-        instead of treating every launch as an update.
+        When the remote version cannot be derived from the download URL, skip
+        the update prompt instead of treating every launch as an update.
         """
         local_value = local_version if local_version is not None else self.get_local_version()
         remote_value = remote_version if remote_version is not None else self.get_remote_version()
 
         remote = self._version_tuple(remote_value)
         if remote is None:
-            # No parseable remote version (e.g. the unversioned Linux URL):
-            # skip the update prompt instead of prompting forever.
+            # No parseable remote version: skip the update prompt instead of
+            # prompting forever.
             return True
 
         if not local_value or str(local_value).strip().lower() == "unknown":
@@ -260,7 +299,12 @@ class FFmpegTool:
                                 percent = (downloaded / total_size) * 100
                                 progress_callback(percent, f"Downloading FFmpeg: {percent:.1f}%")
 
-            # 2. Extract only the expected binaries into fixed, safe destinations.
+            # 2. Verify the archive before reading anything from it.
+            if progress_callback:
+                progress_callback(100, "Verifying FFmpeg download...")
+            self._verify_archive(archive_path)
+
+            # 3. Extract only the expected binaries into fixed, safe destinations.
             if progress_callback:
                 progress_callback(100, "Extracting FFmpeg...")
 
@@ -278,7 +322,7 @@ class FFmpegTool:
             if not has_ffprobe or not staged_ffprobe.is_file() or staged_ffprobe.stat().st_size == 0:
                 raise RuntimeError("Downloaded archive does not contain a valid FFprobe binary")
 
-            # 3. Move files into place only after both expected binaries are valid.
+            # 4. Move files into place only after both expected binaries are valid.
             # Keep a backup of the previous FFmpeg binary so that a failed
             # FFprobe replacement can roll it back and avoid a mixed-version
             # pair.

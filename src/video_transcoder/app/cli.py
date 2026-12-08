@@ -11,6 +11,7 @@ from video_transcoder.core.transcoder_engine import (
     TranscoderEngine,
 )
 from video_transcoder.core.transcoder_service import TranscoderService
+from video_transcoder.ffmpeg.preflight import check_environment
 from video_transcoder.ffmpeg.tool import FFmpegTool
 from video_transcoder.settings.settings_manager import SettingsManager
 
@@ -198,6 +199,13 @@ def run_cli(argv=None):
     options = _resolve_options(settings, args)
     ffmpeg_tool = FFmpegTool(settings)
     if not _ensure_ffmpeg(ffmpeg_tool, args.download_ffmpeg):
+        return 1
+
+    environment_issues = check_environment(ffmpeg_tool)
+    if environment_issues:
+        print("Error: FFmpeg is missing required features:", file=sys.stderr)
+        for issue in environment_issues:
+            print(f"  - {issue}", file=sys.stderr)
         return 1
 
     engine = TranscoderEngine(

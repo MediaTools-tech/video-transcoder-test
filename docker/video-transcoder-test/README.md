@@ -96,7 +96,10 @@ without this step.
 - FFmpeg is installed in the image and is not updated at container startup.
   Rebuild or pull a newer image to update FFmpeg. The runtime uses Alpine's
   FFmpeg package; verify codec availability if you depend on less common
-  encoders.
+  encoders. Alpine's package metadata declares its license as
+  `GPL-2.0-or-later AND LGPL-2.1-or-later`. This is separate from the project's
+  MIT-licensed source; if you redistribute the image, comply with FFmpeg's
+  license and include the applicable notices/source information.
 - The image exposes `/api/health` and `/api/readiness` for container and
   orchestrator health checks.
 - The service has no authentication. Expose it only on a trusted network or
@@ -105,6 +108,6 @@ without this step.
 ## Tests
 
 ```bash
-python -m pip install -e ".[api]" httpx
+python -m pip install -e ".[api,test]"
 PYTHONPATH=src python -m unittest tests.test_api -v
 ```

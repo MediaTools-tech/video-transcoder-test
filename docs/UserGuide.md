@@ -44,6 +44,7 @@ video-transcoder-test is a streamlined, desktop application designed for high-qu
 
 - **Windows**: 10 or 11 (64-bit).
 - **Linux**: Standard distributions (Ubuntu 20.04+).
+- **macOS**: The macOS code path exists but is currently untested and not supported.
 - **Disk Space**: ~200MB for application + space for processed videos.
 
 ### 2.2 First Run
@@ -51,7 +52,8 @@ video-transcoder-test is a streamlined, desktop application designed for high-qu
 On your first launch, the application will:
 
 1. Check for **FFmpeg**.
-2. Prompt to download it if missing.
+2. Prompt to download it if missing. Downloaded archives are pinned to known
+   versions and verified with SHA-256 before extraction.
 3. Automatically configure paths.
 4. Set up an optional desktop shortcut.
 

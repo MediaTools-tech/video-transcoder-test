@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "video-transcoder-test"
 version = "1.0.0"
-description = "Cross-platform desktop application for batch video transcoding with FFmpeg"
+description = "Desktop application for batch video transcoding with FFmpeg on Windows and Linux"
 readme = "README.md"
 requires-python = ">=3.10"
 license = { text = "MIT" }
@@ -27,8 +27,13 @@ api = [
     "python-multipart>=0.0.9",
     "uvicorn[standard]>=0.30,<1",
 ]
+test = [
+    "httpx>=0.27",
+    "httpx2>=2.0",
+]
 dev = [
     "httpx>=0.27",
+    "httpx2>=2.0",
     "pyinstaller>=6.22",
 ]
 

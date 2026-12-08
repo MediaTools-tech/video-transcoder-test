@@ -1,3 +1,4 @@
+import hashlib
 import tempfile
 import unittest
 from pathlib import Path
@@ -48,15 +49,17 @@ class FFmpegToolTest(unittest.TestCase):
         self.tool = FFmpegTool(DummySettings())
 
     def test_unknown_remote_version_skips_update_prompt(self):
-        self.tool.current_platform = "Linux"
+        self.tool.current_platform = "Unknown"
 
         self.assertIsNone(self.tool.get_remote_version())
         self.assertTrue(self.tool.is_up_to_date("7.1", None))
 
     def test_versioned_remote_url_is_detected(self):
         self.tool.current_platform = "Windows"
-
         self.assertEqual(self.tool.get_remote_version(), "8.0")
+
+        self.tool.current_platform = "Linux"
+        self.assertEqual(self.tool.get_remote_version(), "7.0.2")
 
     def test_version_comparison(self):
         self.assertFalse(self.tool.is_up_to_date("7.0", "8.0"))
@@ -116,6 +119,10 @@ class FFmpegToolTest(unittest.TestCase):
             with mock.patch(
                 "video_transcoder.ffmpeg.tool.requests.get",
                 return_value=FakeResponse(),
+            ), mock.patch.object(
+                tool,
+                "get_expected_sha256",
+                return_value=hashlib.sha256(b"archive").hexdigest(),
             ), mock.patch(
                 "video_transcoder.ffmpeg.tool.zipfile.ZipFile",
                 return_value=FakeZipFile(),
@@ -130,6 +137,27 @@ class FFmpegToolTest(unittest.TestCase):
             self.assertEqual(len(replace_calls), 3)
             self.assertEqual(ffmpeg_final.read_text(encoding="utf-8"), "old-ffmpeg")
             self.assertEqual(ffprobe_final.read_text(encoding="utf-8"), "old-ffprobe")
+
+    def test_download_rejects_checksum_mismatch(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            bin_dir = Path(temp_dir)
+            tool = FFmpegTool(TempSettings(bin_dir))
+            tool.current_platform = "Windows"
+
+            with mock.patch(
+                "video_transcoder.ffmpeg.tool.requests.get",
+                return_value=FakeResponse(),
+            ), mock.patch.object(
+                tool, "get_expected_sha256", return_value="0" * 64
+            ), mock.patch(
+                "video_transcoder.ffmpeg.tool.zipfile.ZipFile",
+                return_value=FakeZipFile(),
+            ):
+                with self.assertRaisesRegex(RuntimeError, "checksum mismatch"):
+                    tool.download_and_extract()
+
+            self.assertFalse(Path(tool.get_ffmpeg_path()).exists())
+            self.assertFalse(Path(tool.get_ffprobe_path()).exists())
 
 
 if __name__ == "__main__":
