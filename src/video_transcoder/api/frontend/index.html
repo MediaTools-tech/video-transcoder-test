@@ -125,39 +125,24 @@
                     </div>
                 </div>
 
-                <button id="upload-btn" class="btn btn-primary" disabled>Upload & Transcode</button>
-            </section>
-
-            <!-- Progress Section -->
-            <section id="progress-section" class="card" style="display: none;">
-                <h2>Transcoding Progress</h2>
-                <div class="job-info">
-                    <p><strong>File:</strong> <span id="job-filename">-</span></p>
-                    <p><strong>Job ID:</strong> <span id="job-id">-</span></p>
-                    <p><strong>Status:</strong> <span id="job-status" class="status-badge">-</span></p>
-                </div>
                 <div class="progress-bar">
                     <div id="progress-fill" class="progress-fill">0%</div>
                 </div>
-                <div class="action-buttons"
-                    style="margin-top: 20px; display: flex; gap: 10px; align-items: stretch; justify-content: center; flex-wrap: wrap;">
-                    <button id="cancel-job-btn" class="btn btn-danger">Cancel Job</button>
-                    <button id="download-btn" class="btn btn-success" style="display: none;">Download Transcoded
-                        Video</button>
-                    <button id="delete-job-btn" class="btn btn-danger" style="display: none;">Delete Job</button>
-                    <button id="new-job-btn" class="btn btn-secondary" style="display: none;">Transcode Another
-                        Video</button>
+                <div class="upload-actions">
+                    <button id="upload-btn" class="btn btn-primary" disabled
+                        title="Start queued jobs">Start</button>
+                    <button id="cancel-job-btn" class="btn btn-danger" disabled>Cancel</button>
                 </div>
             </section>
 
             <!-- Jobs List Section -->
             <section id="jobs-section" class="card">
                 <div class="section-header">
-                    <h2>Recent Jobs</h2>
+                    <h2>Jobs</h2>
                     <button id="refresh-jobs-btn" class="btn btn-small">🔄 Refresh</button>
                 </div>
                 <div id="jobs-list" class="jobs-list">
-                    <p class="empty-state">No jobs yet. Upload a video to get started!</p>
+                    <p class="empty-state">No jobs yet. Select a video to get started!</p>
                 </div>
             </section>
         </main>

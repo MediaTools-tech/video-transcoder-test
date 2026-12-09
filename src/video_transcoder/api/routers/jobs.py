@@ -22,10 +22,22 @@ _MEDIA_TYPES = {
 @router.get("/", response_model=JobListResponse)
 async def list_jobs(
     status: Optional[str] = None,
-    limit: int = Query(default=50, ge=1, le=200),
+    limit: Optional[int] = Query(default=None, ge=1),
 ) -> JobListResponse:
     jobs = [JobResponse(**job) for job in job_manager.list_jobs(status=status, limit=limit)]
     return JobListResponse(jobs=jobs, total=len(jobs))
+
+
+@router.post("/start")
+async def start_jobs() -> dict:
+    job = job_manager.start_jobs()
+    if not job:
+        return {"message": "No queued jobs", "job_id": None}
+    return {
+        "message": "Processing started",
+        "job_id": job["job_id"],
+        "status": job["status"],
+    }
 
 
 @router.get("/history", response_model=JobListResponse)

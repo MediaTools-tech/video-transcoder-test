@@ -6,21 +6,15 @@ let pollingInterval = null;
 let ffmpegAvailable = false;
 let ffmpegInstallTimeout = null;
 let isUploading = false;
+let isStarting = false;
+let jobsCache = [];
 
 // DOM Elements Cache
 const elements = {
     videoInput: document.getElementById('video-input'),
     uploadArea: document.getElementById('upload-area'),
     uploadBtn: document.getElementById('upload-btn'),
-    progressSection: document.getElementById('progress-section'),
-    uploadSection: document.getElementById('upload-section'),
-    jobFilename: document.getElementById('job-filename'),
-    jobId: document.getElementById('job-id'),
-    jobStatus: document.getElementById('job-status'),
     progressFill: document.getElementById('progress-fill'),
-    downloadBtn: document.getElementById('download-btn'),
-    deleteJobBtn: document.getElementById('delete-job-btn'),
-    newJobBtn: document.getElementById('new-job-btn'),
     jobsList: document.getElementById('jobs-list'),
     refreshJobsBtn: document.getElementById('refresh-jobs-btn'),
     cancelJobBtn: document.getElementById('cancel-job-btn'),
@@ -117,8 +111,7 @@ function setupEventListeners() {
             elements.uploadArea.classList.remove('dragover');
             const files = e.dataTransfer.files;
             if (files.length > 0) {
-                selectedFile = files[0];
-                updateUploadUI();
+                selectAndUpload(files[0]);
             }
         });
     }
@@ -126,10 +119,7 @@ function setupEventListeners() {
     if (elements.videoInput) elements.videoInput.addEventListener('change', handleFileSelect);
 
     // Main action buttons
-    if (elements.uploadBtn) elements.uploadBtn.addEventListener('click', uploadVideo);
-    if (elements.downloadBtn) elements.downloadBtn.addEventListener('click', downloadVideo);
-    if (elements.deleteJobBtn) elements.deleteJobBtn.addEventListener('click', deleteCurrentJob);
-    if (elements.newJobBtn) elements.newJobBtn.addEventListener('click', resetUpload);
+    if (elements.uploadBtn) elements.uploadBtn.addEventListener('click', startJobs);
     if (elements.refreshJobsBtn) elements.refreshJobsBtn.addEventListener('click', loadJobs);
     if (elements.cancelJobBtn) elements.cancelJobBtn.addEventListener('click', cancelJob);
     if (elements.ffmpegDownloadBtn) elements.ffmpegDownloadBtn.addEventListener('click', downloadFFmpeg);
@@ -332,29 +322,19 @@ function toggleSettingsState() {
 
 function updateJobActions(status) {
     const terminal = ['completed', 'failed', 'cancelled'].includes(status);
+    const hasActiveJob = Boolean(currentJobId) && !terminal;
 
     if (elements.cancelJobBtn) {
-        elements.cancelJobBtn.style.display = terminal ? 'none' : 'block';
-        if (!terminal) {
-            elements.cancelJobBtn.disabled = false;
-            elements.cancelJobBtn.textContent = 'Cancel Job';
-        }
-    }
-    if (elements.downloadBtn) {
-        elements.downloadBtn.style.display = status === 'completed' ? 'block' : 'none';
-    }
-    if (elements.deleteJobBtn) {
-        elements.deleteJobBtn.style.display = terminal ? 'block' : 'none';
-    }
-    if (elements.newJobBtn) {
-        elements.newJobBtn.style.display = terminal ? 'block' : 'none';
+        elements.cancelJobBtn.disabled = !hasActiveJob;
+        elements.cancelJobBtn.textContent = 'Cancel';
     }
 }
 
-function showProgressView() {
-    if (elements.uploadSection) elements.uploadSection.style.display = 'none';
-    if (elements.progressSection) elements.progressSection.style.display = 'block';
-    updateJobActions('processing');
+function setProgress(progress) {
+    if (elements.progressFill) {
+        elements.progressFill.style.width = `${progress}%`;
+        elements.progressFill.textContent = `${progress}%`;
+    }
 }
 
 /**
@@ -500,9 +480,15 @@ function updateCrfOptions() {
 function handleFileSelect(e) {
     const files = e.target.files;
     if (files.length > 0) {
-        selectedFile = files[0];
-        updateUploadUI();
+        selectAndUpload(files[0]);
     }
+}
+
+function selectAndUpload(file) {
+    if (isUploading) return;
+    selectedFile = file;
+    updateUploadUI();
+    uploadVideo();
 }
 
 function updateUploadUI() {
@@ -517,28 +503,51 @@ function updateUploadUI() {
 }
 
 function syncUploadButtonState() {
-    if (!elements.uploadBtn || isUploading) return;
+    if (!elements.uploadBtn) return;
     if (!ffmpegAvailable) {
         elements.uploadBtn.disabled = true;
         elements.uploadBtn.textContent = 'FFmpeg Required';
         return;
     }
-    elements.uploadBtn.disabled = !selectedFile;
-    elements.uploadBtn.textContent = 'Upload & Transcode';
+    if (isUploading) {
+        elements.uploadBtn.disabled = true;
+        elements.uploadBtn.textContent = 'Uploading...';
+        return;
+    }
+    if (isStarting || currentJobId || jobsCache.some(job => job.status === 'processing')) {
+        elements.uploadBtn.disabled = true;
+        elements.uploadBtn.textContent = 'Processing...';
+        return;
+    }
+    const hasQueuedJobs = jobsCache.some(job => job.status === 'queued');
+    elements.uploadBtn.disabled = !hasQueuedJobs;
+    elements.uploadBtn.textContent = 'Start';
+}
+
+function clearFileSelection() {
+    selectedFile = null;
+    isUploading = false;
+    if (elements.videoInput) elements.videoInput.value = '';
+    if (elements.uploadArea) {
+        elements.uploadArea.querySelector('.upload-content').innerHTML = `
+            <span class="upload-icon">📁</span>
+            <p>Click to select or drag and drop a video file</p>
+            <p class="upload-hint">Supported: MP4, MKV, MOV, AVI, WebM, MPG/MPEG, WMV, FLV, OGV, RM/RMVB, GIF, WebP, and more</p>
+        `;
+    }
+    syncUploadButtonState();
 }
 
 async function uploadVideo() {
     if (!selectedFile) return;
     if (!ffmpegAvailable) {
         alert('FFmpeg is not installed yet. Download it using the status bar above.');
+        clearFileSelection();
         return;
     }
 
     isUploading = true;
-    if (elements.uploadBtn) {
-        elements.uploadBtn.disabled = true;
-        elements.uploadBtn.textContent = 'Uploading...';
-    }
+    syncUploadButtonState();
 
     const formData = new FormData();
     formData.append('file', selectedFile);
@@ -552,8 +561,7 @@ async function uploadVideo() {
         const customValue = elements.customCrfInput ? elements.customCrfInput.value.trim() : "";
         if (!customValue || isNaN(parseInt(customValue, 10)) || parseInt(customValue, 10) < 0 || parseInt(customValue, 10) > 51) {
             alert('Please enter a valid CRF value between 0 and 51.');
-            isUploading = false;
-            syncUploadButtonState();
+            clearFileSelection();
             if (elements.customCrfInput) elements.customCrfInput.focus();
             return;
         }
@@ -572,19 +580,50 @@ async function uploadVideo() {
             throw new Error(error.detail || 'Upload failed');
         }
 
-        const job = await response.json();
-        currentJobId = job.job_id;
+        await response.json();
         isUploading = false;
 
-        showProgressView();
-
-        if (elements.jobFilename) elements.jobFilename.textContent = job.filename;
-        if (elements.jobId) elements.jobId.textContent = job.job_id;
-
-        startPolling();
+        await loadJobs();
+        clearFileSelection();
     } catch (error) {
         alert('Upload failed: ' + error.message);
-        isUploading = false;
+        clearFileSelection();
+    }
+}
+
+async function startJobs() {
+    if (isUploading || isStarting || currentJobId) return;
+    if (!ffmpegAvailable) {
+        alert('FFmpeg is not installed yet. Download it using the status bar above.');
+        return;
+    }
+
+    isStarting = true;
+    syncUploadButtonState();
+
+    try {
+        const response = await fetch('/api/jobs/start', { method: 'POST' });
+        if (!response.ok) {
+            const error = await response.json().catch(() => ({}));
+            throw new Error(error.detail || 'Could not start jobs');
+        }
+
+        const data = await response.json();
+        await loadJobs();
+
+        if (!data.job_id) {
+            return;
+        }
+
+        const job = jobsCache.find(item => item.job_id === data.job_id);
+        currentJobId = data.job_id;
+        setProgress(job ? job.progress : 0);
+        updateJobActions(job ? job.status : 'queued');
+        startPolling();
+    } catch (error) {
+        alert('Could not start jobs: ' + error.message);
+    } finally {
+        isStarting = false;
         syncUploadButtonState();
     }
 }
@@ -624,6 +663,7 @@ function getTranscodingOptions() {
  * Job Status Polling
  */
 function startPolling() {
+    stopPolling();
     updateJobStatus();
     pollingInterval = setInterval(updateJobStatus, 2000);
 }
@@ -644,29 +684,39 @@ async function updateJobStatus() {
 
         const job = await response.json();
 
-        if (elements.jobStatus) {
-            elements.jobStatus.textContent = job.status;
-            elements.jobStatus.className = `status-badge status-${job.status}`;
-        }
+        setProgress(job.progress);
+        updateJobActions(job.status);
 
-        if (elements.progressFill) {
-            elements.progressFill.style.width = `${job.progress}%`;
-            elements.progressFill.textContent = `${job.progress}%`;
-        }
+        if (['completed', 'cancelled', 'failed'].includes(job.status)) {
+            stopPolling();
+            currentJobId = null;
+            await loadJobs();
 
-        if (job.status === 'completed') {
-            stopPolling();
-            updateJobActions('completed');
-            loadJobs();
-        } else if (job.status === 'cancelled') {
-            stopPolling();
-            updateJobActions('cancelled');
-            loadJobs();
-        } else if (job.status === 'failed') {
-            stopPolling();
-            updateJobActions('failed');
-            alert('Transcoding failed: ' + (job.error_message || 'Unknown error'));
-            loadJobs();
+            let nextJob = jobsCache.find(item => item.status === 'processing');
+            if (!nextJob && jobsCache.some(item => item.status === 'queued')) {
+                try {
+                    await fetch('/api/jobs/start', { method: 'POST' });
+                    await loadJobs();
+                    nextJob = jobsCache.find(item => item.status === 'processing');
+                } catch (error) {
+                    console.error('Could not start the next job:', error);
+                }
+            }
+
+            if (nextJob) {
+                currentJobId = nextJob.job_id;
+                setProgress(nextJob.progress);
+                updateJobActions(nextJob.status);
+                startPolling();
+            } else {
+                setProgress(0);
+                updateJobActions('idle');
+                syncUploadButtonState();
+            }
+
+            if (job.status === 'failed') {
+                alert('Transcoding failed: ' + (job.error_message || 'Unknown error'));
+            }
         }
     } catch (error) {
         console.error('Status fetch error:', error);
@@ -694,11 +744,6 @@ async function cancelJob() {
 /**
  * Downloads
  */
-function downloadVideo() {
-    if (!currentJobId) return;
-    window.location.href = `/api/jobs/${currentJobId}/download`;
-}
-
 async function deleteJob(jobId) {
     if (!jobId) return;
     if (!confirm('Delete this job and its server-side files? The downloaded copy on your computer is not affected.')) {
@@ -722,34 +767,15 @@ async function deleteJob(jobId) {
     }
 }
 
-function deleteCurrentJob() {
-    if (!currentJobId) return;
-    deleteJob(currentJobId);
-}
-
 /**
  * UI Reset
  */
 function resetUpload() {
-    selectedFile = null;
     currentJobId = null;
-    isUploading = false;
     stopPolling();
-    syncUploadButtonState();
-
-    if (elements.uploadSection) elements.uploadSection.style.display = 'block';
-    if (elements.progressSection) elements.progressSection.style.display = 'none';
+    setProgress(0);
     updateJobActions('idle');
-
-    if (elements.uploadArea) {
-        elements.uploadArea.querySelector('.upload-content').innerHTML = `
-            <span class="upload-icon">📁</span>
-            <p>Click to select or drag and drop a video file</p>
-            <p class="upload-hint">Supported: MP4, MKV, MOV, AVI, WebM, MPG/MPEG, WMV, FLV, OGV, RM/RMVB, GIF, WebP, and more</p>
-        `;
-    }
-
-    if (elements.videoInput) elements.videoInput.value = '';
+    clearFileSelection();
     loadJobs();
 }
 
@@ -758,9 +784,11 @@ function resetUpload() {
  */
 async function loadJobs() {
     try {
-        const response = await fetch('/api/jobs/?limit=10');
+        const response = await fetch('/api/jobs/');
         const data = await response.json();
-        renderJobs(data.jobs);
+        jobsCache = data.jobs || [];
+        renderJobs(jobsCache);
+        syncUploadButtonState();
     } catch (error) {
         console.error('Error loading jobs:', error);
     }
@@ -783,7 +811,6 @@ function renderJobs(jobs) {
             <div class="job-actions">
                 ${job.status === 'completed' ? `<button class="btn btn-small btn-success" onclick="downloadJobById('${job.job_id}')">Download</button>` : ''}
                 ${['completed', 'failed', 'cancelled'].includes(job.status) ? `<button class="btn btn-small btn-danger" onclick="deleteJobById('${job.job_id}')">Delete</button>` : ''}
-                ${job.status === 'processing' ? `<button class="btn btn-small" onclick="viewJob('${job.job_id}')">View (${job.progress}%)</button>` : ''}
             </div>
         </div>
     `).join('');
@@ -792,11 +819,6 @@ function renderJobs(jobs) {
 // Global scope helpers for onclick
 window.downloadJobById = (jobId) => window.location.href = `/api/jobs/${jobId}/download`;
 window.deleteJobById = (jobId) => deleteJob(jobId);
-window.viewJob = (jobId) => {
-    currentJobId = jobId;
-    showProgressView();
-    startPolling();
-};
 
 /**
  * Utils

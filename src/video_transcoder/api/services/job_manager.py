@@ -33,9 +33,11 @@ class JobManager:
         self._runners: dict[str, TranscodeRunner] = {}
         self._stop_events: dict[str, threading.Event] = {}
         self._threads: dict[str, threading.Thread] = {}
+        self._pending: list[str] = []
+        self._active_job_ids: set[str] = set()
+        self._started = False
         self._lock = threading.RLock()
         self._output_lock = threading.Lock()
-        self._slots = threading.BoundedSemaphore(settings.max_concurrent_jobs)
 
     def create_job(
         self,
@@ -64,30 +66,80 @@ class JobManager:
         with self._lock:
             self._jobs[job_id] = job
             self._stop_events[job_id] = stop_event
+            self._pending.append(job_id)
+            self._start_next_locked()
 
-        thread = threading.Thread(
-            target=self._run_job,
-            args=(job_id, stop_event),
-            name=f"transcode-{job_id[:8]}",
-            daemon=True,
-        )
-        with self._lock:
-            self._threads[job_id] = thread
-        thread.start()
         return dict(job)
+
+    def start_jobs(self) -> Optional[dict]:
+        """Start pending jobs in FIFO order. Idempotent while a job is active."""
+        with self._lock:
+            if self._active_job_ids:
+                active_id = next(iter(self._active_job_ids))
+                active = self._jobs.get(active_id)
+                return dict(active) if active else None
+
+            self._started = True
+            job_id = self._start_next_locked()
+            if not job_id:
+                self._started = False
+                return None
+            return dict(self._jobs[job_id])
+
+    def _start_next_locked(self) -> Optional[str]:
+        if not self._started:
+            return None
+
+        started_job_id: Optional[str] = None
+        while (
+            self._pending
+            and len(self._active_job_ids) < settings.max_concurrent_jobs
+        ):
+            job_id = self._pending.pop(0)
+            job = self._jobs.get(job_id)
+            if not job or job["status"] != "queued":
+                continue
+
+            stop_event = self._stop_events.get(job_id)
+            if not stop_event:
+                stop_event = threading.Event()
+                self._stop_events[job_id] = stop_event
+
+            self._active_job_ids.add(job_id)
+            if started_job_id is None:
+                started_job_id = job_id
+            thread = threading.Thread(
+                target=self._run_job,
+                args=(job_id, stop_event),
+                name=f"transcode-{job_id[:8]}",
+                daemon=True,
+            )
+            self._threads[job_id] = thread
+            thread.start()
+
+        if not self._pending and not self._active_job_ids:
+            self._started = False
+        return started_job_id
+
+    def _finish_active_job(self, job_id: str) -> None:
+        with self._lock:
+            self._active_job_ids.discard(job_id)
+            self._start_next_locked()
 
     def get_job(self, job_id: str) -> Optional[dict]:
         with self._lock:
             job = self._jobs.get(job_id)
             return dict(job) if job else None
 
-    def list_jobs(self, status: Optional[str] = None, limit: int = 50) -> list[dict]:
+    def list_jobs(
+        self, status: Optional[str] = None, limit: Optional[int] = None
+    ) -> list[dict]:
         with self._lock:
             jobs = [dict(job) for job in self._jobs.values()]
         if status:
             jobs = [job for job in jobs if job["status"] == status]
-        jobs.sort(key=lambda job: job["created_at"], reverse=True)
-        return jobs[:limit]
+        jobs.sort(key=lambda job: job["created_at"])
+        return jobs[:limit] if limit is not None else jobs
 
     # TODO: persist completed jobs and expose a real history view.
     def get_history(self, limit: int = 50) -> list[dict]:
@@ -106,9 +158,13 @@ class JobManager:
 
             runner = self._runners.get(job_id)
             if job["status"] == "queued":
+                if job_id in self._pending:
+                    self._pending.remove(job_id)
                 job["status"] = "cancelled"
                 job["updated_at"] = _utcnow()
                 job["completed_at"] = _utcnow()
+                if not self._pending and not self._active_job_ids:
+                    self._started = False
 
         if runner:
             runner.cancel()
@@ -145,15 +201,6 @@ class JobManager:
             thread.join(timeout=5)
 
     def _run_job(self, job_id: str, stop_event: threading.Event) -> None:
-        acquired = False
-        while not acquired and not stop_event.is_set():
-            acquired = self._slots.acquire(timeout=0.5)
-
-        if not acquired:
-            self._mark_cancelled(job_id)
-            self._forget_thread(job_id)
-            return
-
         runner: Optional[TranscodeRunner] = None
         temp_file = None
         try:
@@ -205,8 +252,8 @@ class JobManager:
             if runner:
                 with self._lock:
                     self._runners.pop(job_id, None)
-            self._slots.release()
             self._forget_thread(job_id)
+            self._finish_active_job(job_id)
 
     def _update_progress(self, job_id: str, progress: int) -> None:
         with self._lock:

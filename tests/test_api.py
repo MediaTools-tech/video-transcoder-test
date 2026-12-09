@@ -77,6 +77,29 @@ class ApiTests(unittest.TestCase):
         self.assertIsInstance(payload["jobs"], list)
         self.assertEqual(payload["total"], len(payload["jobs"]))
 
+    def test_start_without_queued_jobs(self):
+        response = self.client.post("/api/jobs/start")
+        self.assertEqual(response.status_code, 200)
+        self.assertIsNone(response.json()["job_id"])
+
+    def test_upload_waits_for_start(self):
+        response = self.client.post(
+            "/api/upload",
+            files={"file": ("waiting.mp4", b"not really an mp4", "video/mp4")},
+            data={"options": "{}"},
+        )
+        self.assertEqual(response.status_code, 202)
+        job = response.json()
+        self.assertEqual(job["status"], "queued")
+
+        try:
+            current = self.client.get(f"/api/jobs/{job['job_id']}")
+            self.assertEqual(current.status_code, 200)
+            self.assertEqual(current.json()["status"], "queued")
+        finally:
+            self.client.post(f"/api/jobs/{job['job_id']}/cancel")
+            self.client.delete(f"/api/jobs/{job['job_id']}")
+
     def test_missing_job(self):
         response = self.client.get("/api/jobs/does-not-exist")
         self.assertEqual(response.status_code, 404)
@@ -115,3 +138,9 @@ class ApiTests(unittest.TestCase):
         self.assertIn("Video Transcoder", response.text)
         self.assertIn('id="ffmpeg-status-text"', response.text)
         self.assertIn('id="ffmpeg-download-btn"', response.text)
+        self.assertIn("<h2>Jobs</h2>", response.text)
+        self.assertNotIn("Recent Jobs", response.text)
+        self.assertNotIn('id="progress-section"', response.text)
+        self.assertIn('id="upload-btn"', response.text)
+        self.assertIn(">Start</button>", response.text)
+        self.assertIn('id="cancel-job-btn"', response.text)

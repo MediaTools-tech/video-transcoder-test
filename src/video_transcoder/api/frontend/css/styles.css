@@ -303,6 +303,16 @@ header h1 {
     width: 0%;
 }
 
+.upload-actions {
+    display: flex;
+    gap: 10px;
+    align-items: stretch;
+}
+
+.upload-actions .btn-primary {
+    flex: 1;
+}
+
 /* Jobs List */
 .section-header {
     display: flex;
