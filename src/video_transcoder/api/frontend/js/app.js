@@ -3,6 +3,9 @@
 let selectedFile = null;
 let currentJobId = null;
 let pollingInterval = null;
+let ffmpegAvailable = false;
+let ffmpegInstallTimeout = null;
+let isUploading = false;
 
 // DOM Elements Cache
 const elements = {
@@ -30,6 +33,10 @@ const elements = {
     customCrfInput: document.getElementById('custom-crf'),
     defaultSettingsRadio: document.getElementById('default-settings'),
     customSettingsRadio: document.getElementById('custom-settings'),
+    ffmpegStatusText: document.getElementById('ffmpeg-status-text'),
+    ffmpegVersion: document.getElementById('ffmpeg-version'),
+    ffmpegDownloadBtn: document.getElementById('ffmpeg-download-btn'),
+    ffmpegDownloadStatus: document.getElementById('ffmpeg-download-status'),
     // Group of all settings controls for easy toggling
     settingsControls: [
         'video-codec', 'resolution', 'sharpening',
@@ -74,6 +81,11 @@ const CRF_MAP = {
 document.addEventListener('DOMContentLoaded', () => {
     try {
         setupEventListeners();
+        checkFFmpegStatus().then((status) => {
+            if (status && status.download_in_progress) {
+                pollFFmpegInstall();
+            }
+        });
         loadJobs();
         // Initialize dropdowns immediately
         updateContainerOptions();
@@ -120,6 +132,7 @@ function setupEventListeners() {
     if (elements.newJobBtn) elements.newJobBtn.addEventListener('click', resetUpload);
     if (elements.refreshJobsBtn) elements.refreshJobsBtn.addEventListener('click', loadJobs);
     if (elements.cancelJobBtn) elements.cancelJobBtn.addEventListener('click', cancelJob);
+    if (elements.ffmpegDownloadBtn) elements.ffmpegDownloadBtn.addEventListener('click', downloadFFmpeg);
 
     // Settings Mode Toggling
     if (elements.defaultSettingsRadio) elements.defaultSettingsRadio.addEventListener('change', toggleSettingsState);
@@ -143,6 +156,130 @@ function setupEventListeners() {
     if (elements.crf) {
         elements.crf.addEventListener('change', syncCustomCrfVisibility);
     }
+}
+
+/**
+ * FFmpeg status and installation
+ */
+async function checkFFmpegStatus() {
+    try {
+        const response = await fetch('/api/ffmpeg/status');
+        if (!response.ok) throw new Error('Could not read FFmpeg status');
+        const status = await response.json();
+        renderFFmpegStatus(status);
+        return status;
+    } catch (error) {
+        console.error('FFmpeg status error:', error);
+        if (elements.ffmpegStatusText) {
+            elements.ffmpegStatusText.textContent = 'Unknown';
+            elements.ffmpegStatusText.className = 'status-badge status-failed';
+        }
+        if (elements.ffmpegDownloadStatus) {
+            elements.ffmpegDownloadStatus.textContent = 'Could not contact the API.';
+        }
+        return null;
+    }
+}
+
+function renderFFmpegStatus(status) {
+    ffmpegAvailable = Boolean(status.ffmpeg_available && status.ffprobe_available);
+
+    if (elements.ffmpegStatusText) {
+        if (status.download_in_progress) {
+            elements.ffmpegStatusText.textContent = 'Downloading...';
+            elements.ffmpegStatusText.className = 'status-badge status-queued';
+        } else if (ffmpegAvailable) {
+            elements.ffmpegStatusText.textContent = 'OK';
+            elements.ffmpegStatusText.className = 'status-badge status-completed';
+        } else {
+            elements.ffmpegStatusText.textContent = 'Missing';
+            elements.ffmpegStatusText.className = 'status-badge status-failed';
+        }
+    }
+
+    if (elements.ffmpegVersion) {
+        elements.ffmpegVersion.textContent = ffmpegAvailable && status.ffmpeg_version
+            ? status.ffmpeg_version
+            : '';
+    }
+
+    if (elements.ffmpegDownloadBtn) {
+        if (status.download_in_progress) {
+            elements.ffmpegDownloadBtn.style.display = 'inline-flex';
+            elements.ffmpegDownloadBtn.disabled = true;
+            elements.ffmpegDownloadBtn.textContent = 'Downloading...';
+        } else if (!ffmpegAvailable && status.download_supported) {
+            elements.ffmpegDownloadBtn.style.display = 'inline-flex';
+            elements.ffmpegDownloadBtn.disabled = false;
+            elements.ffmpegDownloadBtn.textContent = 'Download FFmpeg';
+        } else {
+            elements.ffmpegDownloadBtn.style.display = 'none';
+            elements.ffmpegDownloadBtn.disabled = true;
+        }
+    }
+
+    if (elements.ffmpegDownloadStatus) {
+        if (status.download_error) {
+            elements.ffmpegDownloadStatus.textContent = status.download_error;
+        } else if (status.download_in_progress) {
+            const message = status.download_message || 'Downloading FFmpeg...';
+            elements.ffmpegDownloadStatus.textContent = `${message} (${status.download_progress}%)`;
+        } else if (!ffmpegAvailable) {
+            elements.ffmpegDownloadStatus.textContent = 'FFmpeg is required before transcoding.';
+        } else {
+            elements.ffmpegDownloadStatus.textContent = '';
+        }
+    }
+
+    syncUploadButtonState();
+}
+
+async function downloadFFmpeg() {
+    const confirmed = confirm('Download FFmpeg/FFprobe now? This may take a few minutes.');
+    if (!confirmed) return;
+
+    if (elements.ffmpegDownloadBtn) {
+        elements.ffmpegDownloadBtn.disabled = true;
+        elements.ffmpegDownloadBtn.textContent = 'Starting...';
+    }
+    if (elements.ffmpegDownloadStatus) {
+        elements.ffmpegDownloadStatus.textContent = 'Starting download...';
+    }
+
+    try {
+        const response = await fetch('/api/ffmpeg/download', { method: 'POST' });
+        const payload = await response.json().catch(() => ({}));
+        if (!response.ok) {
+            throw new Error(payload.detail || 'Could not start the FFmpeg download');
+        }
+        renderFFmpegStatus(payload);
+        pollFFmpegInstall();
+    } catch (error) {
+        if (elements.ffmpegDownloadStatus) {
+            elements.ffmpegDownloadStatus.textContent = error.message;
+        }
+        if (elements.ffmpegDownloadBtn) {
+            elements.ffmpegDownloadBtn.disabled = false;
+            elements.ffmpegDownloadBtn.textContent = 'Download FFmpeg';
+        }
+    }
+}
+
+function pollFFmpegInstall() {
+    if (ffmpegInstallTimeout) {
+        clearTimeout(ffmpegInstallTimeout);
+    }
+
+    const poll = async () => {
+        const status = await checkFFmpegStatus();
+        if (status && status.download_in_progress) {
+            ffmpegInstallTimeout = setTimeout(poll, 1000);
+        } else {
+            ffmpegInstallTimeout = null;
+        }
+    };
+
+    ffmpegInstallTimeout = setTimeout(poll, 1000);
 }
 
 /**
@@ -375,13 +512,29 @@ function updateUploadUI() {
             <p><strong>${selectedFile.name}</strong></p>
             <p class="upload-hint">${formatFileSize(selectedFile.size)}</p>
         `;
-        if (elements.uploadBtn) elements.uploadBtn.disabled = false;
     }
+    syncUploadButtonState();
+}
+
+function syncUploadButtonState() {
+    if (!elements.uploadBtn || isUploading) return;
+    if (!ffmpegAvailable) {
+        elements.uploadBtn.disabled = true;
+        elements.uploadBtn.textContent = 'FFmpeg Required';
+        return;
+    }
+    elements.uploadBtn.disabled = !selectedFile;
+    elements.uploadBtn.textContent = 'Upload & Transcode';
 }
 
 async function uploadVideo() {
     if (!selectedFile) return;
+    if (!ffmpegAvailable) {
+        alert('FFmpeg is not installed yet. Download it using the status bar above.');
+        return;
+    }
 
+    isUploading = true;
     if (elements.uploadBtn) {
         elements.uploadBtn.disabled = true;
         elements.uploadBtn.textContent = 'Uploading...';
@@ -399,10 +552,8 @@ async function uploadVideo() {
         const customValue = elements.customCrfInput ? elements.customCrfInput.value.trim() : "";
         if (!customValue || isNaN(parseInt(customValue, 10)) || parseInt(customValue, 10) < 0 || parseInt(customValue, 10) > 51) {
             alert('Please enter a valid CRF value between 0 and 51.');
-            if (elements.uploadBtn) {
-                elements.uploadBtn.disabled = false;
-                elements.uploadBtn.textContent = 'Upload & Transcode';
-            }
+            isUploading = false;
+            syncUploadButtonState();
             if (elements.customCrfInput) elements.customCrfInput.focus();
             return;
         }
@@ -423,6 +574,7 @@ async function uploadVideo() {
 
         const job = await response.json();
         currentJobId = job.job_id;
+        isUploading = false;
 
         showProgressView();
 
@@ -432,10 +584,8 @@ async function uploadVideo() {
         startPolling();
     } catch (error) {
         alert('Upload failed: ' + error.message);
-        if (elements.uploadBtn) {
-            elements.uploadBtn.disabled = false;
-            elements.uploadBtn.textContent = 'Upload & Transcode';
-        }
+        isUploading = false;
+        syncUploadButtonState();
     }
 }
 
@@ -583,16 +733,13 @@ function deleteCurrentJob() {
 function resetUpload() {
     selectedFile = null;
     currentJobId = null;
+    isUploading = false;
     stopPolling();
+    syncUploadButtonState();
 
     if (elements.uploadSection) elements.uploadSection.style.display = 'block';
     if (elements.progressSection) elements.progressSection.style.display = 'none';
     updateJobActions('idle');
-
-    if (elements.uploadBtn) {
-        elements.uploadBtn.disabled = true;
-        elements.uploadBtn.textContent = 'Upload & Transcode';
-    }
 
     if (elements.uploadArea) {
         elements.uploadArea.querySelector('.upload-content').innerHTML = `

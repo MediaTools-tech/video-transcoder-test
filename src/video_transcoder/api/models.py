@@ -96,3 +96,15 @@ class HealthResponse(BaseModel):
 class ReadinessResponse(BaseModel):
     ready: bool
     checks: dict[str, bool]
+
+
+class FFmpegStatusResponse(BaseModel):
+    ffmpeg_available: bool
+    ffprobe_available: bool
+    ffmpeg_version: Optional[str] = None
+    install_dir: str
+    download_supported: bool
+    download_in_progress: bool
+    download_progress: int
+    download_message: Optional[str] = None
+    download_error: Optional[str] = None

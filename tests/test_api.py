@@ -2,12 +2,14 @@ import os
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 _TEMP_STORAGE = tempfile.TemporaryDirectory()
 _STORAGE = Path(_TEMP_STORAGE.name)
 os.environ["UPLOAD_DIR"] = str(_STORAGE / "uploads")
 os.environ["TEMP_DIR"] = str(_STORAGE / "temp")
 os.environ["OUTPUT_DIR"] = str(_STORAGE / "outputs")
+os.environ["FFMPEG_INSTALL_DIR"] = str(_STORAGE / "bin")
 
 try:
     from fastapi.testclient import TestClient
@@ -49,6 +51,24 @@ class ApiTests(unittest.TestCase):
         self.assertIsInstance(payload["ready"], bool)
         self.assertEqual(response.status_code == 200, payload["ready"])
         self.assertIn("ffmpeg", payload["checks"])
+
+    def test_ffmpeg_status(self):
+        response = self.client.get("/api/ffmpeg/status")
+        self.assertEqual(response.status_code, 200)
+        payload = response.json()
+        self.assertIsInstance(payload["ffmpeg_available"], bool)
+        self.assertIsInstance(payload["ffprobe_available"], bool)
+        self.assertIsInstance(payload["download_supported"], bool)
+        self.assertIsInstance(payload["download_in_progress"], bool)
+        self.assertIn("install_dir", payload)
+
+    def test_ffmpeg_download_rejects_when_available(self):
+        with patch(
+            "video_transcoder.api.routers.ffmpeg.binary_status",
+            return_value=(True, "ffmpeg version test"),
+        ):
+            response = self.client.post("/api/ffmpeg/download")
+        self.assertEqual(response.status_code, 409)
 
     def test_list_jobs(self):
         response = self.client.get("/api/jobs/?limit=10")
@@ -93,3 +113,5 @@ class ApiTests(unittest.TestCase):
         response = self.client.get("/")
         self.assertEqual(response.status_code, 200)
         self.assertIn("Video Transcoder", response.text)
+        self.assertIn('id="ffmpeg-status-text"', response.text)
+        self.assertIn('id="ffmpeg-download-btn"', response.text)

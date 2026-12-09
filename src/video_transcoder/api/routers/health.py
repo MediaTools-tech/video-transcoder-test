@@ -1,42 +1,21 @@
 import asyncio
 import os
-import shutil
-import subprocess
 from datetime import datetime, timezone
 
 from fastapi import APIRouter, Response
 
 from video_transcoder.api.config import settings
 from video_transcoder.api.models import HealthResponse, ReadinessResponse
+from video_transcoder.api.services.binaries import binary_status
 
 router = APIRouter()
-
-
-def _binary_status(binary: str) -> tuple[bool, str | None]:
-    resolved = shutil.which(binary)
-    if not resolved:
-        return False, None
-    try:
-        result = subprocess.run(
-            [resolved, "-version"],
-            capture_output=True,
-            text=True,
-            timeout=10,
-            check=False,
-        )
-    except (OSError, subprocess.TimeoutExpired):
-        return False, None
-    if result.returncode != 0:
-        return False, None
-    output = (result.stdout or result.stderr).splitlines()
-    return True, output[0].strip() if output else None
 
 
 @router.get("/health", response_model=HealthResponse)
 async def health_check() -> HealthResponse:
     (ffmpeg_available, ffmpeg_version), (ffprobe_available, _) = await asyncio.gather(
-        asyncio.to_thread(_binary_status, settings.ffmpeg_path),
-        asyncio.to_thread(_binary_status, settings.ffprobe_path),
+        asyncio.to_thread(binary_status, settings.ffmpeg_path),
+        asyncio.to_thread(binary_status, settings.ffprobe_path),
     )
     healthy = ffmpeg_available and ffprobe_available
     return HealthResponse(
@@ -51,8 +30,8 @@ async def health_check() -> HealthResponse:
 @router.get("/readiness", response_model=ReadinessResponse)
 async def readiness_check(response: Response) -> ReadinessResponse:
     (ffmpeg_available, _), (ffprobe_available, _) = await asyncio.gather(
-        asyncio.to_thread(_binary_status, settings.ffmpeg_path),
-        asyncio.to_thread(_binary_status, settings.ffprobe_path),
+        asyncio.to_thread(binary_status, settings.ffmpeg_path),
+        asyncio.to_thread(binary_status, settings.ffprobe_path),
     )
     checks = {
         "uploads_dir": settings.upload_dir.is_dir() and os.access(settings.upload_dir, os.W_OK),

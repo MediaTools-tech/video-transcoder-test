@@ -15,6 +15,17 @@
             <p class="subtitle">Convert your videos to any format</p>
         </header>
 
+        <section id="ffmpeg-system-card" class="card system-card">
+            <div class="system-status" aria-live="polite">
+                <span class="system-label">FFmpeg:</span>
+                <span id="ffmpeg-status-text" class="status-badge status-queued">Checking...</span>
+                <span id="ffmpeg-version" class="system-version"></span>
+                <button id="ffmpeg-download-btn" class="btn btn-small" style="display: none;">Download
+                    FFmpeg</button>
+                <span id="ffmpeg-download-status" class="system-detail"></span>
+            </div>
+        </section>
+
         <main>
             <!-- Upload Section -->
             <section id="upload-section" class="card">

@@ -29,10 +29,10 @@ Transcoder. It does not apply to FFmpeg, FFprobe, or other third-party
 components.
 
 FFmpeg and FFprobe are separate programs distributed under their own licenses.
-The static builds downloaded by the application are GPLv3 builds. The Alpine
-Linux FFmpeg package used by the Docker image is licensed under
-GPL-2.0-or-later AND LGPL-2.1-or-later. See the project README for details and
-the following upstream sources:
+The static builds downloaded by the application are GPLv3 builds. The Docker
+and API images do not bundle FFmpeg; users may trigger a download of the same
+GPLv3 Linux build into persistent storage or provide their own binaries. See
+the project README for details and the following upstream sources:
 
 - https://ffmpeg.org/
 - https://ffmpeg.org/legal.html

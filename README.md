@@ -146,9 +146,12 @@ present in the code but is not currently tested or supported. Downloaded
 binaries are stored in the local `bin/` directory and are not part of this
 repository.
 
-The Docker/API image uses Alpine Linux's `ffmpeg` package. Its package metadata
-declares `GPL-2.0-or-later AND LGPL-2.1-or-later`; it does not use the static
-builds above.
+The Docker/API image does **not** bundle FFmpeg or FFprobe, because the pinned
+builds are GPL-licensed. The web UI reports `FFmpeg: Missing` and offers a
+user-triggered download into persistent storage (`/storage/bin` by default).
+That download is verified by SHA-256 and added to the container `PATH`. You can
+instead mount system-provided binaries and set `FFMPEG_PATH`/`FFPROBE_PATH`.
+See `docker/video-transcoder-test/README.md` for deployment details.
 
 If you redistribute this application together with FFmpeg/FFprobe, or
 distribute a Docker image containing FFmpeg, you are responsible for complying

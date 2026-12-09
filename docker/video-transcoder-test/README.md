@@ -31,6 +31,9 @@ docker run --rm -p 8000:8000 \
 Open <http://localhost:8000>. API documentation is at
 <http://localhost:8000/docs> and <http://localhost:8000/redoc>.
 
+On first run the web UI should show `FFmpeg: Missing`; use **Download FFmpeg**
+or provide mounted binaries as described below.
+
 ## Build locally
 
 From the repository root:
@@ -64,8 +67,9 @@ substitution if present).
 | `UPLOAD_DIR` | `/storage/uploads` | Uploaded source files |
 | `TEMP_DIR` | `/storage/temp` | In-progress transcode files |
 | `OUTPUT_DIR` | `/storage/outputs` | Finished outputs |
-| `FFMPEG_PATH` | `ffmpeg` | FFmpeg executable |
-| `FFPROBE_PATH` | `ffprobe` | FFprobe executable |
+| `FFMPEG_PATH` | `ffmpeg` | FFmpeg executable; downloaded binaries are found via `PATH` |
+| `FFPROBE_PATH` | `ffprobe` | FFprobe executable; downloaded binaries are found via `PATH` |
+| `FFMPEG_INSTALL_DIR` | `/storage/bin` | Persistent directory for UI-triggered FFmpeg downloads |
 | `CORS_ORIGINS` | `*` | Comma-separated allowed origins |
 
 ## Storage and permissions
@@ -93,13 +97,22 @@ without this step.
   remove a copy already downloaded to the user's computer.
 - Uploads are streamed to disk without an application-level size limit. Make
   sure the mounted storage has enough free space.
-- FFmpeg is installed in the image and is not updated at container startup.
-  Rebuild or pull a newer image to update FFmpeg. The runtime uses Alpine's
-  FFmpeg package; verify codec availability if you depend on less common
-  encoders. Alpine's package metadata declares its license as
-  `GPL-2.0-or-later AND LGPL-2.1-or-later`. This is separate from the project's
-  MIT-licensed source; if you redistribute the image, comply with FFmpeg's
-  license and include the applicable notices/source information.
+- FFmpeg and FFprobe are intentionally **not bundled** in the image because
+  the pinned builds are GPL-licensed. The web UI shows `FFmpeg: Missing` until
+  they are available. If missing, **Download FFmpeg** fetches the pinned Linux
+  build into `FFMPEG_INSTALL_DIR` (`/storage/bin` by default), verifies its
+  SHA-256 checksum, and makes it available on the container `PATH`. The download
+  is user-triggered and stored in the `/storage` volume, so it survives container
+  replacement. You are responsible for complying with FFmpeg's GPL license when
+  using that option.
+- To use existing system binaries instead, mount them and set
+  `FFMPEG_PATH`/`FFPROBE_PATH`. For example:
+  `-v /host/ffmpeg-bin:/opt/ffmpeg:ro -e FFMPEG_PATH=/opt/ffmpeg/ffmpeg -e FFPROBE_PATH=/opt/ffmpeg/ffprobe`.
+- `GET /api/ffmpeg/status` reports availability and download progress;
+  `POST /api/ffmpeg/download` starts the user-triggered installation.
+- The Docker `HEALTHCHECK` uses `/api/health` so the UI remains reachable while
+  FFmpeg is missing. Use `/api/readiness` when an orchestrator must wait for
+  FFmpeg/FFprobe before sending traffic; it returns `503` until they exist.
 - The image exposes `/api/health` and `/api/readiness` for container and
   orchestrator health checks.
 - The service has no authentication. Expose it only on a trusted network or

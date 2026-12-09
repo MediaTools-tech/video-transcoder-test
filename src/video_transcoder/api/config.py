@@ -24,6 +24,7 @@ class Settings(BaseSettings):
 
     ffmpeg_path: str = "ffmpeg"
     ffprobe_path: str = "ffprobe"
+    ffmpeg_install_dir: Path = Path("storage/bin")
 
     cors_origins: str = "*"
     frontend_dir: Path = Field(

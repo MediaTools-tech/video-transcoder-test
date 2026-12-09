@@ -59,16 +59,17 @@ LABEL org.opencontainers.image.title="Video Transcoder" \
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     VIRTUAL_ENV=/venv \
-    PATH="/venv/bin:$PATH" \
+    PATH="/storage/bin:/venv/bin:$PATH" \
     UPLOAD_DIR=/storage/uploads \
     TEMP_DIR=/storage/temp \
     OUTPUT_DIR=/storage/outputs \
     FFMPEG_PATH=ffmpeg \
     FFPROBE_PATH=ffprobe \
+    FFMPEG_INSTALL_DIR=/storage/bin \
     PORT=8000
 
-# Install only runtime packages
-RUN apk add --no-cache ffmpeg curl \
+# Install only runtime packages. FFmpeg is intentionally not bundled.
+RUN apk add --no-cache curl \
     && addgroup -g 1000 appuser \
     && adduser -u 1000 -G appuser -S -D -s /bin/sh appuser
 
@@ -79,13 +80,13 @@ WORKDIR /app
 COPY docker/video-transcoder-test/entrypoint.sh /app/entrypoint.sh
 
 RUN chmod 755 /app/entrypoint.sh \
-    && mkdir -p /storage/uploads /storage/outputs /storage/temp \
+    && mkdir -p /storage/uploads /storage/outputs /storage/temp /storage/bin \
     && chown -R appuser:appuser /app /storage
 
 USER appuser
 EXPOSE 8000
 
 HEALTHCHECK --interval=30s --timeout=10s --start-period=20s --retries=3 \
-    CMD curl -fsS "http://127.0.0.1:${PORT:-8000}/api/readiness" || exit 1
+    CMD curl -fsS "http://127.0.0.1:${PORT:-8000}/api/health" || exit 1
 
 ENTRYPOINT ["/app/entrypoint.sh"]

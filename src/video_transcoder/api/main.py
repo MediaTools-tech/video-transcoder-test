@@ -7,8 +7,9 @@ from fastapi.staticfiles import StaticFiles
 
 from video_transcoder import __version__
 from video_transcoder.api.config import settings
-from video_transcoder.api.routers import health, jobs, upload
+from video_transcoder.api.routers import ffmpeg, health, jobs, upload
 from video_transcoder.api.services import storage
+from video_transcoder.api.services.ffmpeg_installer import ensure_ffmpeg_on_path
 from video_transcoder.api.services.job_manager import job_manager
 
 logger = logging.getLogger(__name__)
@@ -16,6 +17,7 @@ logger = logging.getLogger(__name__)
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
+    ensure_ffmpeg_on_path()
     storage.ensure_storage_dirs()
     yield
     job_manager.shutdown()
@@ -38,6 +40,7 @@ def create_app() -> FastAPI:
     app.include_router(health.router, prefix="/api", tags=["health"])
     app.include_router(upload.router, prefix="/api", tags=["upload"])
     app.include_router(jobs.router, prefix="/api/jobs", tags=["jobs"])
+    app.include_router(ffmpeg.router, prefix="/api/ffmpeg", tags=["ffmpeg"])
 
     if settings.frontend_dir.is_dir():
         app.mount(
