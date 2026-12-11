@@ -5,7 +5,13 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from video_transcoder.api.services import job_manager as job_manager_module
+try:
+    from video_transcoder.api.services import job_manager as job_manager_module
+
+    HAS_API = True
+except ImportError:
+    job_manager_module = None
+    HAS_API = False
 
 
 class FakeRunner:
@@ -39,6 +45,7 @@ class FakeRunner:
         Path(output_path).write_bytes(b"transcoded")
 
 
+@unittest.skipUnless(HAS_API, "API extras are not installed")
 class JobManagerTests(unittest.TestCase):
     def setUp(self):
         FakeRunner.first_started.clear()
